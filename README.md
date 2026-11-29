@@ -30,9 +30,11 @@ The diagram uses real ACDC slices and real model outputs from the study (example
 
 | File | Description |
 |---|---|
-| `cardiac_mri_segmentation.ipynb` | Full pipeline. Sections 1-12 implement the locked confirmatory protocol; Section 13 is exploratory post-hoc analysis. |
+| `cardiac_mri_segmentation.ipynb` | Full pipeline. Sections 1-12 implement the locked confirmatory protocol; Section 13 is exploratory post-hoc analysis; Section 14 produces the journal image-level analyses. |
+| `scripts/journal_image_analyses.py` | The Section 14 code as a standalone file (identical to the notebook cell). |
 | `pipeline_block_diagram.png` | Pipeline overview with real inputs and outputs (shown above). |
 | `requirements.txt` | Python dependencies. |
+| `LICENSE` | MIT licence. |
 
 Notebook sections:
 
@@ -49,6 +51,20 @@ Notebook sections:
 11. Confirmatory statistics, calibration aggregation and clinical translation
 12. Prompt-failure accounting, result figures and run metadata
 13. Exploratory post-hoc analysis
+14. Journal image-level analyses (see below)
+
+## Section 14: journal image-level analyses
+
+Run Section 14 after Sections 1-13 have completed the full run. It reuses the cached slices, cached MedSAM embeddings, the 15 trained checkpoints and the exact box constructions of the main pipeline, so its numbers are consistent with the paper's tables. It is descriptive and does not change any confirmatory result.
+
+| Output (in `outputs/cv_v2_final/`) | Content |
+|---|---|
+| `figures_journal/fig_qualitative_all_methods.png` | Input, ground truth, U-Net, cascade, oracle-box and perturbed-box predictions at basal, mid and apical slices, ED and ES, for the predeclared typical patient (mean cascade Dice closest to the cohort median), with per-panel Dice. |
+| `figures_journal/fig_per_patient_distributions.png` | Per-patient Dice and HD95 distributions (violin + box + points) for all four methods and three structures. |
+| `figures_journal/fig_slice_position.png` | Slice Dice by position (basal / mid / apical; apex identified from the ground-truth LV area), patient-averaged with 95% bootstrap CIs. |
+| `tables/slice_level_dice.csv`, `tables/slice_position_summary.csv` | Slice-level values and the position summary behind the figure. |
+
+To use the figures in the manuscript, upload the three PNG files to the Overleaf project's `figures/` folder; the manuscript includes them automatically when the files are present.
 
 ## Requirements
 
