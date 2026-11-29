@@ -6,6 +6,16 @@ Md Abu Sufian, Mingbo Niu
 
 This repository contains the complete implementation for the paper. It compares a task-specific 2D U-Net with the medical foundation model [MedSAM](https://github.com/bowang-lab/MedSAM), used as released (no ACDC-specific fine-tuning), for segmenting the left ventricle (LV), right ventricle (RV) and myocardium (MYO) on the ACDC cine cardiac MRI dataset.
 
+## Pipeline overview
+
+![Pipeline block diagram: real ACDC input slice, U-Net prediction, U-Net-to-MedSAM cascade prediction and error map, oracle and perturbed box prompts, and myocardium Dice versus box margin](pipeline_block_diagram.png)
+
+The diagram uses real ACDC slices and real model outputs from the study (example case: patient003, end-diastole).
+
+- **A. Task-specific U-Net.** The cine MRI slice goes into a 2D U-Net trained on ACDC, which reaches cohort Dice of 0.924 (LV), 0.862 (MYO) and 0.853 (RV).
+- **B. Automatic cascade (RQ2).** The U-Net's predicted mask is turned into a box prompt for frozen MedSAM. MedSAM keeps the RV and LV but largely misses the thin myocardial ring (error map); cohort myocardium Dice falls from 0.862 to 0.463.
+- **C. Box-precision test (RQ3).** MedSAM is prompted with the ground-truth (oracle) box or a loosened (perturbed) box. Myocardium Dice rises from 0.250 at a 0 px margin to 0.689 at 20 px, so a tight box around a ring is a key failure factor.
+
 ## Study design
 
 - **Data:** the 100 officially labelled ACDC patients (001-100), end-diastole and end-systole.
@@ -21,6 +31,7 @@ This repository contains the complete implementation for the paper. It compares 
 | File | Description |
 |---|---|
 | `cardiac_mri_segmentation.ipynb` | Full pipeline. Sections 1-12 implement the locked confirmatory protocol; Section 13 is exploratory post-hoc analysis. |
+| `pipeline_block_diagram.png` | Pipeline overview with real inputs and outputs (shown above). |
 | `requirements.txt` | Python dependencies. |
 
 Notebook sections:
