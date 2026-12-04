@@ -1,6 +1,6 @@
-# Can a Frozen Medical Foundation Model Replace a Task-Specific U-Net?
+# Frozen MedSAM Does Not Replace a Task-Specific U-Net for Cardiac MRI Segmentation
 
-**A Controlled Evaluation of MedSAM for Cardiac MRI Segmentation**
+**A Controlled Evaluation on ACDC**
 
 Md Abu Sufian, Mingbo Niu
 
@@ -30,8 +30,11 @@ The diagram uses real ACDC slices and real model outputs from the study (example
 
 | File | Description |
 |---|---|
-| `cardiac_mri_segmentation.ipynb` | Full pipeline. Sections 1-12 implement the locked confirmatory protocol; Section 13 is exploratory post-hoc analysis; Section 14 produces the journal image-level analyses. |
+| `cardiac_mri_segmentation.ipynb` | Full pipeline. Sections 1-12 implement the locked confirmatory protocol; Section 13 is exploratory post-hoc analysis; Section 14 produces the journal image-level analyses; Section 15 produces the remaining manuscript figures and tables. |
 | `scripts/journal_image_analyses.py` | The Section 14 code as a standalone file (identical to the notebook cell). |
+| `scripts/manuscript_figures.py` | The Section 15 code as a standalone file (identical to the notebook cell). |
+| `splits/acdc_5fold_seed4200.json` | The patient-level 5-fold split (fold seed 4200, 4 patients per diagnostic group per fold). Section 15 asserts it equals the run's `folds.json`. |
+| `tests/test_section15_smoke.py` | Smoke test that runs Section 15 end to end on synthetic data, without ACDC or a GPU. |
 | `pipeline_block_diagram.png` | Pipeline overview with real inputs and outputs (shown above). |
 | `requirements.txt` | Python dependencies. |
 | `LICENSE` | MIT licence. |
@@ -52,6 +55,7 @@ Notebook sections:
 12. Prompt-failure accounting, result figures and run metadata
 13. Exploratory post-hoc analysis
 14. Journal image-level analyses (see below)
+15. Manuscript figures and tables (see below)
 
 ## Section 14: journal image-level analyses
 
@@ -65,6 +69,29 @@ Run Section 14 after Sections 1-13 have completed the full run. It reuses the ca
 | `tables/slice_level_dice.csv`, `tables/slice_position_summary.csv` | Slice-level values and the position summary behind the figure. |
 
 To use the figures in the manuscript, upload the three PNG files to the Overleaf project's `figures/` folder; the manuscript includes them automatically when the files are present.
+
+## Section 15: manuscript figures and tables
+
+Run Section 15 after Section 14, in the same session. It renders the manuscript items that earlier sections do not produce, from the run's cached slices, checkpoints and tables, so no number in these figures is typed in by hand. Like Section 14 it is descriptive and does not change any confirmatory result.
+
+| Output (in `outputs/cv_v2_final/`) | Manuscript item |
+|---|---|
+| `figures_manuscript/fig1_pipeline_block_diagram.png` | Figure 1, pipeline overview (patient003, ED, mid slice, its test fold, seed 42) |
+| `figures_manuscript/fig3_8_box_construction.png` | Figure 3.8, oracle / cascade / perturbed box construction (patient001, ED) |
+| `figures_manuscript/fig_dice_heatmaps.png`, `tables/heatmap_by_group.csv`, `tables/heatmap_by_phase.csv` | Dice heatmaps by diagnostic group and by cardiac phase |
+| `figures_manuscript/fig_forest_confirmatory.png`, `tables/confirmatory_tests_holm_adjusted.csv` | Forest plot of the nine confirmatory tests, with Holm-adjusted p-values |
+| `tables/cohort_summary.csv` | Table 3.1, cohort summary recomputed from the ACDC files |
+
+It also checks that `splits/acdc_5fold_seed4200.json` is identical to the split the run used, and stops with an error if it is not.
+
+To check the Section 15 code without data or a GPU:
+
+```bash
+pip install nibabel matplotlib pandas scipy pytest
+python -m pytest tests/test_section15_smoke.py -q
+```
+
+The test builds a synthetic 100-patient ACDC-like cohort, takes the box, metric, seeding and slice-position functions directly from the notebook, replaces only the trained U-Net and MedSAM with deterministic stand-ins, and checks every output (including that the Holm-adjusted p-values agree with the notebook's own `holm_reject`).
 
 ## Requirements
 
