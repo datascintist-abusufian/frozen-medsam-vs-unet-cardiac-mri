@@ -1,0 +1,7 @@
+# In addition to ../requirements.txt
+nnunetv2==2.8.1
+SimpleITK
+pandas
+scipy
+pytest
+# MedSAM2: install from source (see README_REVISION.md), needs torch>=2.5

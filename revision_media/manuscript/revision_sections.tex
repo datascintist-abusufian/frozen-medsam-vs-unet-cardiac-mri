@@ -1,0 +1,228 @@
+% =====================================================================================
+% revision_sections.tex  --  Medical Image Analysis revision, new and rewritten sections
+% Paste each block into main.tex where indicated. Nothing here reports a number that has
+% not been produced yet: every result is a red \tbd{} placeholder, filled from
+% outputs/revision_media/stats/*.csv after the runs in revision_media/README_REVISION.md.
+% Add to the preamble:   \newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+% =====================================================================================
+
+% -------------------------------------------------------------------------------------
+% TITLE  (choose after the M&Ms results; all three put prompt geometry first)
+% -------------------------------------------------------------------------------------
+% (a) if GAPD closes most of the myocardial gap in- and out-of-domain:
+%  Box Prompts Cannot Describe a Ring: Geometry-Aware Prompt Decomposition for Frozen
+%  Medical Foundation Models in Cardiac MRI Segmentation
+% (b) if GAPD helps but a gap to trained networks remains:
+%  Prompt Geometry, Not Only Domain Shift, Limits Frozen Foundation Models in Cardiac MRI:
+%  A Controlled Multi-Centre Evaluation of MedSAM and MedSAM2
+% (c) neutral:
+%  When the Prompt Cannot Describe the Anatomy: Geometry-Aware Prompting for Frozen
+%  MedSAM and MedSAM2 in Cardiac MRI
+% Short title for the running head: Geometry-aware prompting of frozen foundation models
+
+% -------------------------------------------------------------------------------------
+% ABSTRACT  (structure fixed now; numbers filled from the runs; aim for <= 250 words)
+% -------------------------------------------------------------------------------------
+\begin{abstract}
+Promptable medical foundation models such as MedSAM are increasingly proposed as
+training-free alternatives to task-specific segmentation networks, but a bounding box can
+only describe a filled region, whereas the left-ventricular myocardium is a ring around the
+blood pool. We study how this mismatch between prompt geometry and anatomy limits frozen
+foundation models in cardiac MRI. Under a pre-specified protocol we compared frozen MedSAM and
+MedSAM2 with a 2D U-Net and nnU-Net on the 100 labelled ACDC patients (5-fold patient-level
+cross-validation, three seeds) and, without any adaptation, on \tbd{N} subjects from four
+vendors and \tbd{K} centres of the M\&Ms challenge. With the conventional per-structure box
+prompts, both frozen models segmented the myocardium as a filled disc (ACDC myocardium Dice
+\tbd{x}--\tbd{y}, against \tbd{z} for nnU-Net). We propose geometry-aware prompt decomposition
+(GAPD), which prompts only the regions a box can describe (the blood pool and the epicardial
+disc), derives the myocardium by subtraction and replaces arg-max merging by anatomical
+composition, with its single margin chosen on development patients only. In the fully
+automatic U-Net-prompted setting, GAPD changed myocardial Dice by \tbd{+d [CI]} for MedSAM and
+\tbd{+d [CI]} for MedSAM2 on ACDC, and by \tbd{+d [CI]} and \tbd{+d [CI]} on M\&Ms
+(Holm-corrected). \tbd{One sentence: where the GAPD cascade stands against the U-Net on M\&Ms,
+and the vendor with the largest gap.} The failure of frozen foundation models on cardiac MRI is
+therefore partly a property of the prompt rather than the model, which can be corrected at no
+training cost. Code and the frozen protocol are public.
+\end{abstract}
+
+% -------------------------------------------------------------------------------------
+% INTRODUCTION: replace the RQ list and contributions
+% -------------------------------------------------------------------------------------
+We address three questions:
+\begin{description}
+\item[Q1.] Can a frozen promptable foundation model replace trained task-specific networks
+  (a 2D U-Net and nnU-Net) for LV, RV and myocardium segmentation, in-domain (ACDC) and on
+  unseen vendors and centres (M\&Ms)?
+\item[Q2.] How much of the frozen models' failure is explained by the geometry of the box prompt
+  rather than by the model?
+\item[Q3.] Does a geometry-aware prompting scheme, with no training and a margin fixed on
+  development data, close that gap for two different foundation models and on external data?
+\end{description}
+
+Our contributions are:
+\begin{itemize}
+\item \textbf{Geometry-aware prompt decomposition (GAPD)}, a training-free prompting and
+  composition scheme for frozen box-prompted models that never asks the model for a ring: it
+  prompts the blood pool and the epicardial disc, derives the myocardium by subtraction, and
+  composes structures by anatomical containment rather than probability arg-max.
+\item \textbf{A mechanism, not only a score}: pixel accounting and a pre- versus post-merge
+  ablation show that the box around the myocardium yields a filled disc and that arg-max merging,
+  not the model, causes the frozen models' LV shortfall (Section~5.2).
+\item \textbf{A controlled multi-model, multi-dataset evaluation}: two frozen foundation models
+  (MedSAM, MedSAM2) against a U-Net and nnU-Net on identical folds, boxes and metrics, with
+  prompts from ground truth, the U-Net and nnU-Net, and an external test on M\&Ms that was
+  untouched until the protocol and the GAPD margin were frozen.
+\item \textbf{Pre-specified inference}: 18 confirmatory tests fixed in a public protocol before
+  the external data were processed, with patient-level bootstrap and Holm correction.
+\end{itemize}
+
+% -------------------------------------------------------------------------------------
+% METHODS: new subsections (insert after the current MedSAM subsection)
+% -------------------------------------------------------------------------------------
+\subsection{nnU-Net baseline}\label{sec:nnunet}
+nnU-Net v2 \citep{isensee2021} was trained in its 2D configuration on exactly the paper's five
+patient-level folds (its \texttt{splits\_final.json} generated from our \texttt{folds.json}),
+one model per fold, for 250 epochs (\texttt{nnUNetTrainer\_250epochs}) with nnU-Net's own
+preprocessing, augmentation and loss. The 2D configuration matches the slice-wise design of the
+other methods. Each fold's held-out patients were predicted with the final checkpoint, so, as for
+the U-Net, no checkpoint was selected on test patients. nnU-Net predictions were scored with the
+same functions as every other method and also served as a second prompt source for the cascade.
+
+\subsection{MedSAM2}\label{sec:medsam2}
+MedSAM2 \citep{ma2025} (SAM2.1 Hiera-T backbone, 512\,px input, checkpoint
+\texttt{MedSAM2\_latest}) was used frozen, slice by slice in image mode, and given the
+geometrically identical box as MedSAM on every slice (the 1024-frame box rescaled to the native
+slice). Its 3D propagation mode, which needs only one key-slice box, is a different prompting
+protocol and was not used, so the two foundation models differ only in the model.
+\tbd{State whether ACDC and M\&Ms were in MedSAM2's training data (Protocol v3, gate 1).}
+
+\subsection{Geometry-aware prompt decomposition}\label{sec:gapd}
+A box prompt specifies an axis-aligned region and the model returns the most plausible object
+inside it. For the LV blood pool, the RV and the epicardial disc this object is filled and
+roughly convex, so a box describes it well; for the myocardium it is not, because the box that
+encloses the ring also encloses the cavity. GAPD therefore asks the frozen model $f$ only for
+filled regions. Let $S_{\mathrm{LV}}, S_{\mathrm{MYO}}, S_{\mathrm{RV}}$ be the source masks on a
+slice (ground truth for the oracle condition, the U-Net's or nnU-Net's prediction for the
+cascade), $\mathcal{C}(\cdot)$ the largest connected component and $\beta(S,m)$ the tight box of
+$S$ expanded by $m$ pixels in the 1024 frame (Eq.~\ref{eq:3.2}). The three prompts are
+\begin{equation}
+B_{\mathrm{LV}} = \beta\bigl(\mathcal{C}(S_{\mathrm{LV}}),10\bigr),\quad
+B_{\mathrm{EPI}} = \beta\bigl(\mathcal{C}(S_{\mathrm{LV}}\cup S_{\mathrm{MYO}}),m_{\mathrm{epi}}\bigr),\quad
+B_{\mathrm{RV}} = \beta(S_{\mathrm{RV}},10),
+\end{equation}
+giving probability maps $P_X = f(I, B_X)$. With $\tau = 0.5$ and $\mathcal{F}$ hole filling, the
+label map is composed by anatomical containment instead of arg-max:
+\begin{align}
+\widehat{\mathrm{LV}} &= \mathcal{C}\bigl(\mathbb{1}[P_{\mathrm{LV}}\ge\tau]\bigr), &
+\widehat{E} &= \mathcal{F}\bigl(\mathcal{C}(\mathbb{1}[P_{\mathrm{EPI}}\ge\tau])\cup\widehat{\mathrm{LV}}\bigr),\\
+\widehat{\mathrm{MYO}} &= \widehat{E}\setminus\widehat{\mathrm{LV}}, &
+\widehat{\mathrm{RV}} &= \mathbb{1}[P_{\mathrm{RV}}\ge\tau]\setminus\widehat{E}.
+\end{align}
+The only free parameter, the epicardial context margin $m_{\mathrm{epi}}\in\{0,5,10,15,20,30,40\}$,
+is chosen without test data: for each held-out fold $k$ and each model,
+\begin{equation}
+m^{*}_{k} = \arg\max_{m}\;\frac{1}{|T^{(k)}_{\mathrm{dev}}|}\sum_{i\in T^{(k)}_{\mathrm{dev}}}
+\tfrac13\sum_{s\in\{\mathrm{LV},\mathrm{MYO},\mathrm{RV}\}}\mathrm{DSC}_{i,s}(m)
+\end{equation}
+with oracle prompts on fold $k$'s 80 development patients (ties to the smaller margin), and
+$m^{*}_{k}$ is then applied to fold $k$'s 20 test patients with every prompt source. Averaging
+over the three structures prevents a margin from gaining myocardium at the expense of the RV.
+For M\&Ms a single margin $m^{*}$, selected by the same rule on all 100 ACDC patients, was frozen
+before any M\&Ms image was processed. Two ablations isolate the components: \emph{hierarchy}
+(the paper's three prompts with anatomical precedence instead of arg-max) and \emph{GAPD without
+clean-up} (no connected-component selection or hole filling in the composition).
+
+\subsection{External test set}\label{sec:mnms}
+The M\&Ms challenge data \citep{campello2021} (short-axis cine MRI from \tbd{four} vendors and
+\tbd{six} centres in \tbd{three} countries) were used only for testing. All \tbd{N} subjects with
+ED and ES labels were included. Labels were remapped to the ACDC convention and the mapping was
+checked geometrically (the LV must be the structure enclosed by the myocardium); in-plane
+orientation was compared with ACDC through the LV-to-RV direction \tbd{(cosine = x; no
+harmonisation needed / harmonised by \dots)}. Slices were normalised exactly as for ACDC. Every
+ACDC-trained model was applied unchanged: each subject's value is the mean over the 15 U-Nets
+(the external analogue of seed averaging) or the 5 nnU-Net fold models, and the cascade was
+prompted by each of those models in turn.
+
+\subsection{Statistical analysis (revision)}\label{sec:stats3}
+The original protocol (v2.3) and its nine tests are unchanged and reported in
+Supplementary Section~\tbd{S1}. A second protocol (v3) was written and published before any
+M\&Ms image was processed. It fixed 18 confirmatory tests: GAPD versus the conventional
+prompting of the automatic U-Net-prompted cascade, for MedSAM and MedSAM2, on ACDC (C1, C2) and
+M\&Ms (C3, C4), and the GAPD cascade versus the U-Net on M\&Ms (C5, C6), each for the RV,
+myocardium and LV. Every test is a paired per-patient Dice difference with a two-sided
+null-centred bootstrap $p$-value (10{,}000 resamples), Holm-corrected within its three-structure
+family. Because the margin sweep on ACDC had been seen before GAPD was designed, C1--C2 are
+pre-specified but not blind; C3--C6 are blind. All other comparisons (nnU-Net, oracle prompts,
+nnU-Net-prompted cascades, the margin grid, ablations, per-vendor results) are exploratory.
+
+% -------------------------------------------------------------------------------------
+% RESULTS: main tables (filled from main_table_acdc.csv, main_table_mnms.csv, confirmatory_v3.csv)
+% -------------------------------------------------------------------------------------
+\begin{table*}[t]
+\caption{Patient-level Dice [95\% bootstrap CI] on ACDC (5-fold CV, $n=100$) and M\&Ms
+(external, $n=$\tbd{N}). Cascade = boxes from the U-Net's prediction; oracle = boxes from ground
+truth (reference only). GAPD margin selected on development patients (ACDC) or frozen from ACDC
+(M\&Ms).}
+\label{tab:main}
+\centering\small
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{3}{c}{ACDC} & \multicolumn{3}{c}{M\&Ms} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Method & Prompting & RV & MYO & LV & RV & MYO & LV \\
+\midrule
+U-Net & -- & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+nnU-Net & -- & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+\midrule
+MedSAM & cascade, conventional & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+MedSAM & cascade, GAPD & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+MedSAM2 & cascade, conventional & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+MedSAM2 & cascade, GAPD & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+\midrule
+MedSAM & oracle, conventional & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+MedSAM & oracle, GAPD & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+MedSAM2 & oracle, conventional & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+MedSAM2 & oracle, GAPD & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\caption{Confirmatory tests of protocol v3: paired Dice difference A$-$B [95\% CI], Holm-adjusted
+$p$ within each family.}
+\label{tab:confirm3}
+\centering\scriptsize
+\begin{tabular}{lllccc}
+\toprule
+Family & Data & Comparison & RV & MYO & LV \\
+\midrule
+C1 & ACDC & MedSAM: GAPD $-$ conventional & \tbd{} & \tbd{} & \tbd{} \\
+C2 & ACDC & MedSAM2: GAPD $-$ conventional & \tbd{} & \tbd{} & \tbd{} \\
+C3 & M\&Ms & MedSAM: GAPD $-$ conventional & \tbd{} & \tbd{} & \tbd{} \\
+C4 & M\&Ms & MedSAM2: GAPD $-$ conventional & \tbd{} & \tbd{} & \tbd{} \\
+C5 & M\&Ms & MedSAM GAPD cascade $-$ U-Net & \tbd{} & \tbd{} & \tbd{} \\
+C6 & M\&Ms & MedSAM2 GAPD cascade $-$ U-Net & \tbd{} & \tbd{} & \tbd{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% Further results subsections (figures from the same CSVs):
+%  - GAPD ablation (conventional / hierarchy / GAPD without clean-up / GAPD), ACDC and M&Ms
+%  - margin curve: development-set Dice vs m_epi per model, with the selected m* per fold
+%  - prompt source: GT vs U-Net vs nnU-Net boxes (does a stronger detector fix the cascade?)
+%  - per-vendor Dice on M&Ms (forest plot), clinical measures (EF, EDV, ESV, mass) Bland-Altman
+%  - the existing mechanism analysis (pixel accounting, merge ablation) as Section 5.2
+
+% -------------------------------------------------------------------------------------
+% WHAT TO REMOVE OR MOVE (to cut about 10 pages)
+% -------------------------------------------------------------------------------------
+%  * RQ1 "U-Net vs 0.85 target": drop as a research question; report the U-Net as a baseline in
+%    Table \ref{tab:main}; the v2.3 RQ1 test goes to Supplementary S1 with the other v2.3 tests.
+%  * Tables 16 (concept-literature map), 18 (confusion matrix), 19 (component-RQ map): delete.
+%  * Eq. (8) and the paragraph on why F1/AUC/accuracy are not used: one sentence citing
+%    Maier-Hein et al. (2024).
+%  * Figures 14-22 and Tables 15, 17, 20-22: Supplementary file, not the end of the main PDF.
+%  * Table 1 "prior work" column: either cite each claim or shorten to the novelty column.
+%  * Dataset provenance paragraph: replace with the official-release comparison
+%    (acdc_verify_official.py) once run.
+%  * Declarations: add the generative-AI statement and a CRediT author statement.
