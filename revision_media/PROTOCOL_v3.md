@@ -88,3 +88,13 @@ a separate challenge cohort; M&Ms-1, the external test set here, is not listed. 
 therefore treated as unseen for MedSAM and C3 and C5 stay confirmatory. Because shared centres
 or scanners between M&Ms-2 and M&Ms-1 cannot be excluded, the paper states this limitation.
 Nothing else changes.
+
+Timing note (8 Dec 2026): `mnms_prepare.py` (format conversion, label remap, label and
+orientation checks; no segmentation model involved) was first run at 11:38, before amendment 6
+was committed (3e16ab0). No model had been applied to any M&Ms image when it was committed, and
+the decision in amendment 6 rests only on MedSAM's published dataset tables. The 345 cases in the
+release include 25 unlabelled vendor-C training subjects (Training/Unlabeled) with no ED/ES
+annotation; they are excluded, leaving 320 annotated test subjects (A-D: 95, 125, 50, 50).
+nnU-Net input images are written with a clean diagonal affine (voxel spacing only), because
+some M&Ms headers have non-orthonormal direction cosines that SimpleITK refuses; a 2D nnU-Net
+uses only the pixel array and spacing, so predictions are unaffected.

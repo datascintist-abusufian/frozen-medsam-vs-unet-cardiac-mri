@@ -1,4 +1,4 @@
-r"""Prepare the M&Ms-1 challenge data (Campello et al., 2021) as an external test set.
+﻿r"""Prepare the M&Ms-1 challenge data (Campello et al., 2021) as an external test set.
 
 Nothing trained in this study ever sees M&Ms: it is used only for testing, after the GAPD
 margin has been frozen on ACDC (PROTOCOL_v3.md). Every labelled subject is used (training-
@@ -114,11 +114,12 @@ def main():
     c_path = find_col(info, r"patholog(y|ies)", r"diagnosis", required=False)
 
     base = Path(a.mnms_dir)
-    subj_dirs = {p.parent.name: p.parent for p in base.rglob("*_sa_gt.nii.gz")}
+    subj_dirs = {p.parent.name: p.parent for p in base.rglob("*_sa_gt.nii.gz") if "unlabeled" not in [x.lower() for x in p.parts]}
     print(f"{len(subj_dirs)} labelled subjects found under {base}")
     cache = out_dir(root, "mnms", "cache")
     nnu = out_dir(root, "mnms", "nnunet_imagesTs")
     rows, enc_lv, enc_rv, dirs = [], [], [], []
+    n_fallback = 0
 
     def orient(a2):
         return {"none": a2, "transpose": a2.T, "flipx": a2[::-1, :], "flipy": a2[:, ::-1]}[a.orient]
@@ -135,8 +136,21 @@ def main():
         if a.orient == "transpose":
             sx, sy = sy, sx
         images, labels, metas, vols = [], [], [], {}
-        for role, col in (("ED", c_ed), ("ES", c_es)):
-            t = int(r[col])
+        # ED/ES: CSV indices unless the ground truth is empty there (part of vendor C); then the two
+        # labelled frames, ED = larger LV volume. Reported as frame_source in mnms_subjects.csv.
+        t_ed, t_es, fsrc = int(r[c_ed]), int(r[c_es]), "csv"
+        if not (G[..., t_ed].any() and G[..., t_es].any()):
+            fr = [t for t in range(G.shape[-1]) if G[..., t].any()]
+            lv_raw = [k for k, v in lmap.items() if v == ACDC["LV"]][0]
+            if len(fr) != 2:
+                print(f"  {code}: CSV frames ({t_ed}, {t_es}) unlabelled and {len(fr)} labelled frames found; subject skipped")
+                continue
+            lv = {t: int((G[..., t] == lv_raw).sum()) for t in fr}
+            t_ed, t_es = max(fr, key=lv.get), min(fr, key=lv.get)
+            fsrc = "gt"
+            n_fallback += 1
+            print(f"  {code}: CSV frames ({int(r[c_ed])}, {int(r[c_es])}) unlabelled; using labelled frames ED={t_ed}, ES={t_es}")
+        for role, t in (("ED", t_ed), ("ES", t_es)):
             vol = I[..., t].astype(np.float32)
             lab = np.vectorize(lambda v: lmap.get(int(v), 0), otypes=[np.uint8])(G[..., t])
             if lab.max() == 0:
@@ -161,11 +175,11 @@ def main():
                             labels=np.array(labels, dtype=object), metas=np.array(json.dumps(metas)))
         for role, (vol, lab) in vols.items():
             v3 = np.stack([orient(vol[:, :, z]) for z in range(vol.shape[2])], -1)
-            aff = img4.affine
+            aff = np.diag([sx, sy, sz, 1.0])  # clean affine: some M&Ms headers are non-orthonormal (SimpleITK refuses them)
             nib.save(nib.Nifti1Image(v3.astype(np.float32), aff), str(nnu / f"{code}_{role}_0000.nii.gz"))
         rows.append({"subject": code, "vendor": r[c_vendor], "vendor_name": r[c_vname] if c_vname else "",
-                     "centre": r[c_centre], "pathology": r[c_path] if c_path else "", "ED": int(r[c_ed]),
-                     "ES": int(r[c_es]), "n_slices": vols["ED"][0].shape[2],
+                     "centre": r[c_centre], "pathology": r[c_path] if c_path else "", "ED": t_ed,
+                     "ES": t_es, "frame_source": fsrc, "n_slices": vols["ED"][0].shape[2],
                      "spacing_xyz": f"{sx:.3f},{sy:.3f},{sz:.3f}", "subset": d.parent.name})
 
     meta = pd.DataFrame(rows)
@@ -211,6 +225,7 @@ def main():
     except Exception as e:  # QC figure is a convenience
         print(f"(QC montage not written: {e})")
     print(f"prepared {len(meta)} subjects; vendors {meta.vendor.value_counts().to_dict()}")
+    print(f"ED/ES taken from the labelled ground-truth frames: {n_fallback} subjects")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Frozen promptable segmentation backends with one interface.
+﻿"""Frozen promptable segmentation backends with one interface.
 
     ctx  = backend.prepare(img01, cache_key)        # once per slice (image encoder)
     prob = backend.prob(ctx, box_1024, (H, W))      # per box (prompt encoder + mask decoder)
@@ -59,7 +59,7 @@ class MedSAM2Backend:
         self.size = 1024.0  # the paper's box frame
 
     def prepare(self, img01, cache_key=None):
-        rgb = np.repeat((np.clip(img01, 0, 1) * 255.0).round().astype(np.uint8)[..., None], 3, axis=2)
+        rgb = np.repeat((np.clip(np.asarray(img01, dtype=np.float32), 0, 1) * 255.0).round().astype(np.uint8)[..., None], 3, axis=2)
         with self.torch.inference_mode():
             self.predictor.set_image(rgb)
         return img01.shape  # the predictor itself holds the features for this slice
