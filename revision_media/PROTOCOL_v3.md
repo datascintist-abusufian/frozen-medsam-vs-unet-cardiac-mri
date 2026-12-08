@@ -78,3 +78,13 @@ are reported as performance on data seen during pre-training, and its families *
 become exploratory** (estimates and CIs, no verdicts). The confirmatory tests are therefore the
 **nine MedSAM tests in C1, C3 and C5**, Holm-corrected within each family as before. Nothing
 else changes. `stats_v3.py` labels each family `confirmatory` or `exploratory` accordingly.
+
+## 6. Gate 1, MedSAM part (8 Dec 2026, before any M&Ms image was processed)
+
+MedSAM's dataset lists (Supplementary Tables 2 and 16 of Ma et al., 2024) were checked. ACDC is
+listed only as a held-out external validation set, so MedSAM never trained on it. The cardiac
+dataset among MedSAM's training and internal-validation data is M&Ms-2 (www.ub.edu/mnms-2/),
+a separate challenge cohort; M&Ms-1, the external test set here, is not listed. M&Ms-1 is
+therefore treated as unseen for MedSAM and C3 and C5 stay confirmatory. Because shared centres
+or scanners between M&Ms-2 and M&Ms-1 cannot be excluded, the paper states this limitation.
+Nothing else changes.
